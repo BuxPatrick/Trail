@@ -72,6 +72,9 @@ export function LoginPage({ onDone }: { onDone: () => Promise<void> }) {
             required
           />
         </label>
+        <Link className="forgot-password-link" to="/forgot-password">
+          Forgot password?
+        </Link>
         <button type="submit" disabled={busy}>
           {busy ? "Signing in..." : "Sign in"}
         </button>

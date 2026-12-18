@@ -1,7 +1,13 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router-dom";
 import { useSession } from "./auth/useSession.js";
 import { SignupPage } from "./routes/SignupPage.js";
 import { LoginPage } from "./routes/LoginPage.js";
@@ -9,8 +15,18 @@ import { HomePage } from "./routes/HomePage.js";
 import { BoardPage } from "./routes/BoardPage.js";
 import { TicketPage } from "./routes/TicketPage.js";
 
+import {
+  ForgotPasswordPage,
+  ResetPasswordPage,
+} from "./routes/PasswordRecoveryPage.js";
+
 function App() {
   const { user, loading, refresh, signOut } = useSession();
+
+  const location = useLocation();
+  if (location.pathname === "/forgot-password") return <ForgotPasswordPage />;
+  if (location.pathname === "/reset-password")
+    return <ResetPasswordPage onReset={signOut} />;
 
   if (loading)
     return (

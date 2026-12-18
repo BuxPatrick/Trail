@@ -145,6 +145,19 @@ that trusts every Vercel app.
 Signup and email/password sign-in must be enabled. The current branch does not
 require email verification; if enabling it later, add the verification UI first.
 
+## Password recovery
+
+Choose **Forgot password?** on the sign-in screen. Trail sends a Neon Auth
+one-time code via `forgetPassword.emailOtp`, then submits the code and new
+password through `emailOtp.resetPassword`. This uses the existing Neon email
+provider. Codes are never stored by Trail; the provider validates expiry and
+attempt limits. The UI confirms matching passwords of at least 12 characters,
+limits rapid resends, and returns users to sign-in after a successful reset.
+
+Recovery is available at `/forgot-password` even with an active session. The
+`/reset-password` screen receives the email via navigation state; opening it
+without that context returns to the email request screen.
+
 ## Verification
 
 `npm test` runs unit tests and API integration tests against PostgreSQL. It

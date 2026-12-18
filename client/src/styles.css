@@ -1433,3 +1433,23 @@ button[type="submit"]:hover {
     scroll-behavior: auto !important;
   }
 }
+
+.forgot-password-link {
+  justify-self: end;
+  margin-top: -10px;
+  font-size: 12px;
+}
+.recovery-email {
+  overflow-wrap: anywhere;
+}
+.recovery-notice {
+  font-size: 12px;
+  color: var(--green);
+  background: #edf3ef;
+  padding: 12px;
+  border-radius: 10px;
+}
+.recovery-success [role="status"] {
+  font-size: 14px;
+  color: var(--muted);
+}
