@@ -1,229 +1,428 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { createProjectSchema, TICKET_STATUSES, type TicketStatus } from '@trail/shared'
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import {
-  endpoints, type Project, type PublicUser, type TaskItem,
-} from '../api/endpoints.js'
-import { ApiError } from '../api/client.js'
+  createProjectSchema,
+  TICKET_STATUSES,
+  type TicketStatus,
+} from "@trail/shared";
 import {
-  CircleAlert, FolderKanban, ListTodo, LogOut, Plus, Users,
-} from 'lucide-react'
-
-const STATUS_LABELS: Record<TicketStatus, string> = {
-  backlog: 'Backlog',
-  todo: 'To do',
-  in_progress: 'In progress',
-  blocked: 'Blocked',
-  done: 'Done',
-  closed: 'Closed',
-}
-
-const dateLabel = new Intl.DateTimeFormat(undefined, {
-  month: 'short',
-  day: 'numeric',
-})
-
-export function HomePage(
-  { user, onSignOut }: { user: PublicUser; onSignOut: () => Promise<void> },
-) {
-  const navigate = useNavigate()
-  const [projects, setProjects] = useState<Project[]>([])
-  const [tasks, setTasks] = useState<TaskItem[]>([])
-  const [name, setName] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [loading, setLoading] = useState(true)
-
+  endpoints,
+  type Project,
+  type PublicUser,
+  type TaskItem,
+} from "../api/endpoints.js";
+import { ApiError } from "../api/client.js";
+import { Arrow, PageNav, ProjectArt } from "../components/Design.js";
+export const STATUS_LABELS: Record<TicketStatus, string> = {
+  backlog: "Backlog",
+  todo: "To do",
+  in_progress: "In progress",
+  blocked: "Blocked",
+  done: "Done",
+  closed: "Closed",
+};
+type Filter = "all" | "focus" | "in_progress" | "todo";
+export function HomePage({
+  user,
+  onSignOut,
+}: {
+  user: PublicUser;
+  onSignOut: () => Promise<void>;
+}) {
+  const navigate = useNavigate();
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [tasks, setTasks] = useState<TaskItem[]>([]);
+  const [name, setName] = useState("");
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
   async function load() {
-    setError(null)
+    setError(null);
+    setLoading(true);
     try {
-      const [projectList, taskList] = await Promise.all([
+      const [p, t] = await Promise.all([
         endpoints.listProjects(),
         endpoints.listMyTasks(),
-      ])
-      setProjects(projectList)
-      setTasks(taskList)
+      ]);
+      setProjects(p);
+      setTasks(t);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Trail could not load your workspace.')
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Your workspace could not be loaded. Please try again.",
+      );
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
   }
-
-  useEffect(() => { void load() }, [])
-
-  const focusTasks = useMemo(
-    () => tasks.filter(t => t.status === 'blocked' || t.priority === 'urgent'),
-    [tasks],
-  )
-
+  useEffect(() => {
+    void load();
+  }, []);
+  const focusCount = tasks.filter(
+    (t) => t.status === "blocked" || t.priority === "urgent",
+  ).length;
+  const visibleTasks = useMemo(
+    () =>
+      tasks.filter(
+        (t) =>
+          (filter === "all" ||
+            (filter === "focus"
+              ? t.status === "blocked" || t.priority === "urgent"
+              : t.status === filter)) &&
+          `${t.title} ${t.key} ${t.projectName}`
+            .toLowerCase()
+            .includes(query.toLowerCase()),
+      ),
+    [tasks, filter, query],
+  );
   async function create(e: FormEvent) {
-    e.preventDefault()
-    setError(null)
-    const parsed = createProjectSchema.safeParse({ name })
+    e.preventDefault();
+    setError(null);
+    const parsed = createProjectSchema.safeParse({ name });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? 'Check the project details.')
-      return
+      setError(parsed.error.issues[0]?.message ?? "Check the project details.");
+      return;
     }
-
-    setBusy(true)
+    setBusy(true);
     try {
-      const created = await endpoints.createProject(parsed.data)
-      setProjects(p => [...p, created])
-      setName('')
-      navigate(`/projects/${created.id}`)
+      const project = await endpoints.createProject(parsed.data);
+      navigate(`/projects/${project.id}`);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Something went wrong.')
+      setError(
+        err instanceof ApiError ? err.message : "Could not create the project.",
+      );
     } finally {
-      setBusy(false)
+      setBusy(false);
     }
   }
-
-  async function moveTask(taskId: string, status: TicketStatus) {
-    const previous = tasks
-    if (status === 'done' || status === 'closed') {
-      setTasks(current => current.filter(t => t.id !== taskId))
-    } else {
-      setTasks(current => current.map(t => (t.id === taskId ? { ...t, status } : t)))
-    }
-
+  async function moveTask(id: string, status: TicketStatus) {
+    setPending((p) => [...p, id]);
+    setError(null);
     try {
-      await endpoints.updateTicket(taskId, { status })
+      await endpoints.updateTicket(id, { status });
+      setTasks((current) =>
+        status === "done" || status === "closed"
+          ? current.filter((t) => t.id !== id)
+          : current.map((t) => (t.id === id ? { ...t, status } : t)),
+      );
     } catch (err) {
-      setTasks(previous)
-      setError(err instanceof ApiError ? err.message : 'Could not move that task.')
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Could not move that task. Try again.",
+      );
+    } finally {
+      setPending((p) => p.filter((value) => value !== id));
     }
   }
-
   return (
-    <div className="app-shell">
-      <aside className="sidebar" aria-label="Workspace navigation">
-        <div className="brand-row">
+    <div className="workspace-page">
+      <a className="skip-link" href="#workspace">
+        Skip to workspace
+      </a>
+      <PageNav>
+        <span className="workspace-pill">
+          <span className="online-dot" />
+          Personal workspace
+        </span>
+        <span className="avatar" title={user.displayName}>
+          {user.displayName.slice(0, 1).toUpperCase()}
+        </span>
+        <button
+          className="text-button signout"
+          onClick={() => void onSignOut()}
+        >
+          Sign out
+        </button>
+      </PageNav>
+      <main id="workspace" className="workspace-main">
+        <section className="welcome-row">
           <div>
-            <p className="eyebrow">Trail</p>
-            <h1>My work</h1>
+            <p className="eyebrow">YOUR SPACE TO MAKE THINGS HAPPEN</p>
+            <h1>
+              Make room for your
+              <br className="desktop-break" /> best work
+              <span className="coral">.</span>
+            </h1>
+            <p className="intro">
+              Welcome back, {user.displayName.split(" ")[0]}. A fresh
+              perspective starts here.
+            </p>
           </div>
-          <button
-            type="button"
-            className="icon-button"
-            title="Sign out"
-            aria-label="Sign out"
-            onClick={() => void onSignOut()}
-          >
-            <LogOut size={18} aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="account-chip">{user.displayName}</div>
-
-        <nav className="rail-section">
-          <h2><FolderKanban size={16} aria-hidden="true" /> Personal</h2>
-          <div className="project-stack">
-            {projects.map(p => (
-              <Link
-                key={p.id}
-                className="project-link"
-                to={`/projects/${p.id}`}
-                aria-label={`${p.key} - ${p.name}`}
-              >
-                <span>{p.key}</span>
-                {p.name}
-              </Link>
-            ))}
-            {!projects.length && !loading && (
-              <p className="muted-tight">No personal projects yet.</p>
-            )}
+          <div className="welcome-side">
+            <span className="date-label">
+              {new Intl.DateTimeFormat("en", {
+                weekday: "long",
+                month: "long",
+                day: "numeric",
+              }).format(new Date())}
+            </span>
+            <button
+              className="primary-button"
+              onClick={() => setCreating(!creating)}
+              aria-expanded={creating}
+              aria-controls="new-project"
+            >
+              <span aria-hidden="true">＋</span> New project
+            </button>
           </div>
-        </nav>
-
-        <section className="rail-section">
-          <h2><Users size={16} aria-hidden="true" /> Collaborations</h2>
-          <p className="muted-tight">Coming next: shared workspaces and invited users.</p>
         </section>
-
-        <form className="rail-form" onSubmit={create}>
-          <h2><Plus size={16} aria-hidden="true" /> New project</h2>
-          <label>Name
-            <input
-              value={name}
-              onChange={e => setName(e.target.value)}
-              disabled={busy}
-              placeholder="Mobile app"
-              required
-            />
-          </label>
-          <button type="submit" disabled={busy}>
-            <Plus size={17} aria-hidden="true" />
-            {busy ? 'Creating' : 'Create'}
-          </button>
-        </form>
-      </aside>
-
-      <main className="home-main">
-        <header className="page-heading">
-          <div>
-            <p className="eyebrow">Default view</p>
-            <h2>Tasks</h2>
+        {error && (
+          <div className="error-banner" role="alert">
+            {error}{" "}
+            <button className="text-button" onClick={() => void load()}>
+              Retry
+            </button>
           </div>
-          <div className="task-stats" aria-label="Task summary">
-            <span>{tasks.length} open</span>
-            <span>{focusTasks.length} urgent or blocked</span>
+        )}
+        {creating && (
+          <form className="project-create" id="new-project" onSubmit={create}>
+            <div>
+              <h2>A new beginning</h2>
+              <p className="muted-tight">Give your next idea a home.</p>
+            </div>
+            <label>
+              Name
+              <input
+                autoFocus
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="What are you working on?"
+                required
+                maxLength={120}
+                disabled={busy}
+              />
+            </label>
+            <button type="submit" disabled={busy}>
+              {busy ? "Creating…" : "Create"}
+            </button>
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => setCreating(false)}
+            >
+              Cancel
+            </button>
+          </form>
+        )}
+        <section
+          className="projects-section"
+          aria-labelledby="projects-heading"
+        >
+          <div className="section-heading">
+            <div>
+              <h2 id="projects-heading">
+                Your projects{" "}
+                <span className="count-label">{projects.length}</span>
+              </h2>
+              <p>Big ideas. Small steps. All in one place.</p>
+            </div>
+            <span className="section-note">A home for every idea</span>
           </div>
-        </header>
-
-        {error && <p role="alert">{error}</p>}
-        {loading && <p role="status">Loading your tasks...</p>}
-
-        {!loading && focusTasks.length > 0 && (
-          <section className="focus-strip" aria-label="Urgent and blocked tasks">
-            <CircleAlert size={18} aria-hidden="true" />
-            <strong>{focusTasks.length}</strong>
-            <span>need attention before they drift.</span>
-          </section>
-        )}
-
-        {!loading && tasks.length === 0 ? (
-          <section className="empty-state">
-            <ListTodo size={28} aria-hidden="true" />
-            <h3>No open tasks</h3>
-            <p>Create a project, open its board, and add the first ticket.</p>
-          </section>
-        ) : (
-          <ol className="task-list">
-            {tasks.map(task => (
-              <li key={task.id} className="task-row">
-                <div className="task-mainline">
-                  <Link to={`/tickets/${task.id}`} className="task-key">{task.key}</Link>
-                  <Link to={`/tickets/${task.id}`} className="task-title">{task.title}</Link>
-                </div>
-                <div className="task-meta">
-                  <Link to={`/projects/${task.projectId}`}>{task.projectName}</Link>
-                  <span className={`badge status-${task.status}`}>
-                    {STATUS_LABELS[task.status]}
-                  </span>
-                  <span className={`badge priority-${task.priority}`}>
-                    {task.priority}
-                  </span>
-                  <time dateTime={task.createdAt}>
-                    {dateLabel.format(new Date(task.createdAt))}
-                  </time>
-                </div>
-                <label className="compact-label">
-                  Move {task.key}
-                  <select
-                    value={task.status}
-                    onChange={e => void moveTask(task.id, e.target.value as TicketStatus)}
-                  >
-                    {TICKET_STATUSES.map(status => (
-                      <option key={status} value={status}>{STATUS_LABELS[status]}</option>
-                    ))}
-                  </select>
-                </label>
-              </li>
-            ))}
-          </ol>
-        )}
+          {loading ? (
+            <div
+              className="project-grid"
+              aria-label="Loading projects"
+              role="status"
+            >
+              {[0, 1, 2].map((i) => (
+                <div className="skeleton project-skeleton" key={i} />
+              ))}
+            </div>
+          ) : (
+            <div className="project-grid">
+              {projects.map((p) => (
+                <Link
+                  to={`/projects/${p.id}`}
+                  key={p.id}
+                  className="project-tile"
+                  aria-label={`${p.key} - ${p.name}`}
+                >
+                  <div className="tile-cover">
+                    <ProjectArt
+                      variant={
+                        Array.from(p.key).reduce(
+                          (sum, c) => sum + c.charCodeAt(0),
+                          0,
+                        ) % 4
+                      }
+                    />
+                    <span className="tile-key">{p.key}</span>
+                    <span className="tile-open">
+                      <Arrow />
+                    </span>
+                  </div>
+                  <div className="tile-info">
+                    <div>
+                      <h3>{p.name}</h3>
+                      <p>
+                        {p.description || "A little closer to something great."}
+                      </p>
+                    </div>
+                    <span className="project-task-count">
+                      {tasks.filter((t) => t.projectId === p.id).length} of your
+                      open tasks
+                    </span>
+                  </div>
+                </Link>
+              ))}
+              <button
+                className="new-project-tile"
+                onClick={() => setCreating(true)}
+              >
+                <span className="add-circle">＋</span>
+                <strong>Start something new</strong>
+                <span>Every great thing starts with an idea.</span>
+              </button>
+            </div>
+          )}
+        </section>
+        <section className="tasks-section" aria-labelledby="tasks-heading">
+          <div className="section-heading">
+            <div>
+              <h2 id="tasks-heading">
+                A little focus goes a long way<span className="coral">.</span>
+              </h2>
+              <p>Your next steps, without the noise.</p>
+            </div>
+            <span className="open-count">{tasks.length} open tasks</span>
+          </div>
+          <div className="task-toolbar">
+            <div className="filter-tabs" role="group" aria-label="Filter tasks">
+              {(
+                [
+                  ["all", "All tasks"],
+                  ["focus", "Needs attention"],
+                  ["in_progress", "In progress"],
+                  ["todo", "To do"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  aria-pressed={filter === value}
+                  onClick={() => setFilter(value)}
+                >
+                  {label}
+                  {value === "focus" && focusCount > 0 && (
+                    <span className="filter-count">{focusCount}</span>
+                  )}
+                </button>
+              ))}
+            </div>
+            <label className="search-field">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                fill="none"
+                aria-hidden="true"
+              >
+                <circle cx="10" cy="10" r="6" />
+                <path d="m15 15 5 5" />
+              </svg>
+              <input
+                aria-label="Search tasks"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Find a task…"
+              />
+            </label>
+          </div>
+          {loading ? (
+            <p role="status" className="empty-state">
+              Gathering your next steps…
+            </p>
+          ) : visibleTasks.length === 0 ? (
+            <div className="empty-state">
+              <span className="empty-symbol" aria-hidden="true">
+                ↗
+              </span>
+              <h3>
+                {tasks.length
+                  ? "A little breathing room"
+                  : "Your next chapter is unwritten"}
+              </h3>
+              <p>
+                {tasks.length
+                  ? "No tasks match this view. Try another filter or search."
+                  : "Create a project and add your first ticket. We’ll keep your next steps here."}
+              </p>
+              {tasks.length > 0 && (
+                <button
+                  className="text-button"
+                  onClick={() => {
+                    setFilter("all");
+                    setQuery("");
+                  }}
+                >
+                  Show all tasks
+                </button>
+              )}
+            </div>
+          ) : (
+            <ol className="task-grid">
+              {visibleTasks.map((task) => (
+                <li key={task.id} className="task-card">
+                  <div className="task-card-top">
+                    <Link
+                      to={`/projects/${task.projectId}`}
+                      className="task-project"
+                    >
+                      {task.projectName}
+                    </Link>
+                    <span className={`badge priority-${task.priority}`}>
+                      {task.priority}
+                    </span>
+                  </div>
+                  <Link to={`/tickets/${task.id}`} className="task-title">
+                    {task.title}
+                  </Link>
+                  <p className="task-description">
+                    {task.description ||
+                      "The next small step toward a bigger idea."}
+                  </p>
+                  <div className="task-card-bottom">
+                    <Link to={`/tickets/${task.id}`} className="task-key">
+                      {task.key}
+                    </Link>
+                    <label className="status-control">
+                      <span className="sr-only">Move {task.key}</span>
+                      <select
+                        className={`status-${task.status}`}
+                        value={task.status}
+                        disabled={pending.includes(task.id)}
+                        onChange={(e) =>
+                          void moveTask(task.id, e.target.value as TicketStatus)
+                        }
+                      >
+                        {TICKET_STATUSES.map((status) => (
+                          <option key={status} value={status}>
+                            {STATUS_LABELS[status]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
       </main>
+      <footer className="site-footer">
+        <span>
+          © {new Date().getFullYear()} Trail · Made for moving forward.
+        </span>
+        <span>One step at a time. ↗</span>
+      </footer>
     </div>
-  )
+  );
 }

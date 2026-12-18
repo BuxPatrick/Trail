@@ -143,8 +143,10 @@ real relational persistence, workspace provisioning, permissions, project
 archival, ticket operations, and concurrent ticket numbering.
 
 Install the browser once with `npx playwright install chromium`, then run
-`npm run e2e:public`. These two checks exercise signed-out navigation using a
-stubbed auth response. The separate `npm run e2e` lifecycle smoke test requires
+`npm run e2e:public`. These browser checks exercise signed-out navigation and the redesigned workspace,
+including search, filters, status changes, failed updates, project navigation,
+and mobile ticket editing. Workspace checks use isolated API and auth fixtures;
+they do not connect to a real user account. The separate `npm run e2e` lifecycle smoke test requires
 both local servers, a migrated development database, and a working Neon Auth
 project configured to allow `http://localhost:5173`. It creates a disposable
 signup account; use a dedicated development auth project without email

@@ -1,18 +1,23 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import './styles.css'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
-import { useSession } from './auth/useSession.js'
-import { SignupPage } from './routes/SignupPage.js'
-import { LoginPage } from './routes/LoginPage.js'
-import { HomePage } from './routes/HomePage.js'
-import { BoardPage } from './routes/BoardPage.js'
-import { TicketPage } from './routes/TicketPage.js'
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import "./styles.css";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { useSession } from "./auth/useSession.js";
+import { SignupPage } from "./routes/SignupPage.js";
+import { LoginPage } from "./routes/LoginPage.js";
+import { HomePage } from "./routes/HomePage.js";
+import { BoardPage } from "./routes/BoardPage.js";
+import { TicketPage } from "./routes/TicketPage.js";
 
 function App() {
-  const { user, loading, refresh, signOut } = useSession()
+  const { user, loading, refresh, signOut } = useSession();
 
-  if (loading) return <p>Loading...</p>
+  if (loading)
+    return (
+      <div className="app-loading" role="status">
+        <span className="loading-mark">↗</span>Finding your path…
+      </div>
+    );
 
   if (!user) {
     return (
@@ -21,7 +26,7 @@ function App() {
         <Route path="/login" element={<LoginPage onDone={refresh} />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
-    )
+    );
   }
 
   return (
@@ -31,11 +36,13 @@ function App() {
       <Route path="/tickets/:id" element={<TicketPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
-  )
+  );
 }
 
-createRoot(document.getElementById('root')!).render(
+createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <BrowserRouter><App /></BrowserRouter>
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>
   </StrictMode>,
-)
+);
