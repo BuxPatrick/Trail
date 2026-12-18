@@ -55,10 +55,13 @@ docs/     Design specs and implementation plans
 
 ## Getting Started
 
+Use Node.js 24 or newer. A live Neon Auth project is required for real sign up
+and login. No hosted website is needed to run Trail locally.
+
 ### 1. Install dependencies
 
 ```sh
-npm install
+npm ci
 ```
 
 ### 2. Set up environment variables
@@ -83,6 +86,17 @@ VITE_NEON_AUTH_URL=https://your-neon-auth-url/neondb/auth
 ```
 
 ### 3. Run database migrations
+
+For a local PostgreSQL instance, start Docker Desktop and run:
+
+```sh
+docker compose up -d --wait
+```
+
+This creates separate `trail_dev` and `trail_test` databases on first startup.
+If port 5432 is already occupied, use your existing PostgreSQL installation and
+create those two databases, then adjust the URLs in `.env`. The Docker init
+script only runs when the volume is first created.
 
 ```sh
 npm run migrate
@@ -116,7 +130,52 @@ http://localhost:5173
 | `npm run typecheck` | Run TypeScript checks |
 | `npm run test` | Run unit and integration tests |
 | `npm run e2e` | Run Playwright smoke tests |
+| `npm run e2e:public` | Run browser navigation tests without Neon credentials |
 | `npm run build` | Build the app for production |
+
+## Verification
+
+`npm test` runs unit tests and API integration tests against PostgreSQL. It
+applies migrations and truncates the configured test tables. Set an explicit
+`TEST_DATABASE_URL` whose database name ends in `_test`; it must differ from the
+application database. API tests mock identity verification while exercising
+real relational persistence, workspace provisioning, permissions, project
+archival, ticket operations, and concurrent ticket numbering.
+
+Install the browser once with `npx playwright install chromium`, then run
+`npm run e2e:public`. These two checks exercise signed-out navigation using a
+stubbed auth response. The separate `npm run e2e` lifecycle smoke test requires
+both local servers, a migrated development database, and a working Neon Auth
+project configured to allow `http://localhost:5173`. It creates a disposable
+signup account; use a dedicated development auth project without email
+verification for this automated signup flow.
+
+GitHub Actions runs typechecking, all unit/API tests, the production build,
+and the public browser checks on pushes and pull requests. It does not use
+production credentials or claim live Neon signup coverage.
+
+## Architecture and resume features
+
+The React client calls Express routes using Neon bearer tokens. Verified
+identities are provisioned into a user, personal workspace, and membership in
+one transaction. Services enforce workspace access before using Kysely to
+query PostgreSQL. Ticket numbers are allocated atomically per project.
+
+| Feature | Implementation |
+| --- | --- |
+| Ticket creation, editing, priority and status changes, deletion | `server/src/services/ticket.service.ts`, board and ticket detail pages |
+| Blocked work tracking | `blocked` status and urgent/blocked ordering in the home task view |
+| Archival | Project archive/unarchive; archived projects are excluded from the active task view |
+| Relational persistence | Versioned migrations for users, workspaces, memberships, projects and tickets |
+| Authentication and automatic provisioning | Neon token verification and `auth.service.ts` |
+| API and browser tests | `server/tests/` and `e2e/` |
+
+Ticket-level archival is represented by the `closed` status; the explicit
+archive operation belongs to projects. Team invitations and collaboration UI
+remain future work. Dependency updates include Vitest 5, Kysely 0.29, and Zod 4.
+The Neon beta SDK still brings transitive authentication dependencies flagged by
+`npm audit`; review those before a production deployment. Live Neon signup was
+not validated by the automated public browser checks.
 
 ## Product Direction
 

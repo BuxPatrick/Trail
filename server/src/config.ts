@@ -22,7 +22,7 @@ const env = schema.parse(process.env)
 export const config = Object.freeze({
   databaseUrl: env.DATABASE_URL,
   neonAuthUrl: env.NEON_AUTH_URL,
-  testDatabaseUrl: env.TEST_DATABASE_URL ?? env.DATABASE_URL,
+  testDatabaseUrl: env.TEST_DATABASE_URL,
   port: env.PORT,
   clientOrigin: env.CLIENT_ORIGIN,
 })

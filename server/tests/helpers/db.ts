@@ -3,6 +3,9 @@ import { makeDb } from '../../src/db/index.js'
 import { migrateToLatest } from '../../src/db/migrate.js'
 import { config } from '../../src/config.js'
 
+import { assertTestDatabase } from './test-database.js'
+
+assertTestDatabase(config.testDatabaseUrl, config.databaseUrl)
 export const testDb = makeDb(config.testDatabaseUrl)
 
 let migrated = false
