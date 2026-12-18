@@ -25,6 +25,18 @@ test("full ticket lifecycle: sign up, project, create, move, edit, delete", asyn
   await expect(
     page.getByRole("heading", { name: "Your projects" }),
   ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Your projects" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByLabel("Email").fill(EMAIL);
+  await page.getByLabel("Password").fill("correct horse battery");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Your projects" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "New project", exact: true }).click();
 
   await page.getByLabel("Name").fill("Smoke Project");
@@ -56,7 +68,7 @@ test("full ticket lifecycle: sign up, project, create, move, edit, delete", asyn
   ).toBeVisible();
 
   // INC 2: open the ticket, edit it in detail, and confirm it persists.
-  await page.getByRole("link", { name: `${key}-1` }).click();
+  await page.getByRole("link", { name: `${key}-1`, exact: true }).click();
   await expect(page.getByRole("heading", { name: `${key}-1` })).toBeVisible();
 
   await page.getByLabel("Priority").selectOption("urgent");

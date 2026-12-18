@@ -32,7 +32,7 @@ export function LoginPage({ onDone }: { onDone: () => Promise<void> }) {
       await onDone();
       navigate("/");
     } catch {
-      setError("Something went wrong.");
+      setError("We couldn’t open your workspace. Please try signing in again.");
     } finally {
       setBusy(false);
     }

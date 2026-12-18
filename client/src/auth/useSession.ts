@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
-import { endpoints, type PublicUser } from '../api/endpoints.js'
-import { clearAccessToken, refreshAccessToken } from './neon.js'
+import { useCallback, useEffect, useState } from "react";
+import { endpoints, type PublicUser } from "../api/endpoints.js";
+import { clearAccessToken, refreshAccessToken } from "./neon.js";
 
 /**
  * Bridges Neon Auth to Trail's own user record.
@@ -10,31 +10,46 @@ import { clearAccessToken, refreshAccessToken } from './neon.js'
  * this hook is both "who am I" and "make sure I exist here".
  */
 export function useSession() {
-  const [user, setUser] = useState<PublicUser | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [user, setUser] = useState<PublicUser | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const refresh = useCallback(async () => {
-    setLoading(true)
+  const refresh = useCallback(async (requireSession = false) => {
+    // Keep the submitted form mounted so failures remain visible to the user.
     try {
-      const token = await refreshAccessToken()
-      if (!token) { setUser(null); return }
-      setUser(await endpoints.me())
-    } catch {
-      // A 401 here is the normal signed-out state, not an error to surface.
-      setUser(null)
+      const token = await refreshAccessToken();
+      if (!token) {
+        setUser(null);
+        if (requireSession)
+          throw new Error(
+            "Could not start your session. Please try signing in again.",
+          );
+        return;
+      }
+      setUser(await endpoints.me());
+    } catch (error) {
+      clearAccessToken();
+      setUser(null);
+      // Startup may be signed out; explicit signup/login must report failures.
+      if (requireSession) throw error;
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }, [])
+  }, []);
 
   const signOut = useCallback(async () => {
-    const { neon } = await import('./neon.js')
-    try { await neon.signOut() } catch { /* already gone; clear anyway */ }
-    clearAccessToken()
-    setUser(null)
-  }, [])
+    const { neon } = await import("./neon.js");
+    try {
+      await neon.signOut();
+    } catch {
+      /* already gone; clear anyway */
+    }
+    clearAccessToken();
+    setUser(null);
+  }, []);
 
-  useEffect(() => { void refresh() }, [refresh])
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
 
-  return { user, loading, refresh, signOut }
+  return { user, loading, refresh, signOut };
 }

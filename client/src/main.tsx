@@ -22,8 +22,14 @@ function App() {
   if (!user) {
     return (
       <Routes>
-        <Route path="/signup" element={<SignupPage onDone={refresh} />} />
-        <Route path="/login" element={<LoginPage onDone={refresh} />} />
+        <Route
+          path="/signup"
+          element={<SignupPage onDone={() => refresh(true)} />}
+        />
+        <Route
+          path="/login"
+          element={<LoginPage onDone={() => refresh(true)} />}
+        />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );

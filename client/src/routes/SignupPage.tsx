@@ -22,6 +22,7 @@ export function SignupPage({ onDone }: { onDone: () => Promise<void> }) {
       return;
     }
     setBusy(true);
+    let accountCreated = false;
     try {
       // Neon Auth owns the credential. onDone() then fetches /api/me, which
       // is what provisions this user's Trail record and personal workspace.
@@ -34,10 +35,15 @@ export function SignupPage({ onDone }: { onDone: () => Promise<void> }) {
         setError(authError.message ?? "Could not create that account.");
         return;
       }
+      accountCreated = true;
       await onDone();
       navigate("/");
     } catch {
-      setError("Something went wrong.");
+      setError(
+        accountCreated
+          ? "Your account was created, but we couldn’t open your workspace. Please sign in to continue."
+          : "Could not connect to account creation. Please try again in a moment.",
+      );
     } finally {
       setBusy(false);
     }
@@ -78,9 +84,14 @@ export function SignupPage({ onDone }: { onDone: () => Promise<void> }) {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="new-password"
+            minLength={12}
+            aria-describedby="password-hint"
             required
           />
         </label>
+        <p id="password-hint" className="muted-tight">
+          Use at least 12 characters for your password.
+        </p>
         <button type="submit" disabled={busy}>
           {busy ? "Creating..." : "Create account"}
         </button>

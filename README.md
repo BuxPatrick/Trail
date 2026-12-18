@@ -133,6 +133,18 @@ http://localhost:5173
 | `npm run e2e:public` | Run browser navigation tests without Neon credentials |
 | `npm run build` | Build the app for production |
 
+## Neon Auth configuration
+
+In the existing Neon project, open Better Auth settings and register every exact
+app origin under trusted domains. Production currently uses
+`https://mira-mu-three.vercel.app`. A successful Vercel deployment does not add
+this domain to Neon automatically. Keep `VITE_NEON_AUTH_URL` and server
+`NEON_AUTH_URL` pointed at the same branch’s Auth URL. Do not use a wildcard
+that trusts every Vercel app.
+
+Signup and email/password sign-in must be enabled. The current branch does not
+require email verification; if enabling it later, add the verification UI first.
+
 ## Verification
 
 `npm test` runs unit tests and API integration tests against PostgreSQL. It
