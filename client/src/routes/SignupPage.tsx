@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { signupSchema } from "@trail/shared";
 import { AuthFrame } from "../components/Design.js";
+import { authErrorMessage } from "../auth/errors.js";
 import { neon } from "../auth/neon.js";
 
 export function SignupPage({ onDone }: { onDone: () => Promise<void> }) {
@@ -32,17 +33,17 @@ export function SignupPage({ onDone }: { onDone: () => Promise<void> }) {
         name: parsed.data.displayName,
       });
       if (authError) {
-        setError(authError.message ?? "Could not create that account.");
+        setError(authErrorMessage(authError, "signup"));
         return;
       }
       accountCreated = true;
       await onDone();
       navigate("/");
-    } catch {
+    } catch (error) {
       setError(
         accountCreated
           ? "Your account was created, but we couldn’t open your workspace. Please sign in to continue."
-          : "Could not connect to account creation. Please try again in a moment.",
+          : authErrorMessage(error, "signup"),
       );
     } finally {
       setBusy(false);

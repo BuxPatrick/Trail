@@ -31,6 +31,22 @@ test("full ticket lifecycle: sign up, project, create, move, edit, delete", asyn
   ).toBeVisible();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
+  // A duplicate account is a provider rejection, not a connectivity failure.
+  await page
+    .getByRole("link", { name: "Create an account", exact: true })
+    .click();
+  await page.getByLabel("Name", { exact: true }).fill("Smoke Test");
+  await page.getByLabel("Email", { exact: true }).fill(EMAIL);
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("correct horse battery");
+  await page
+    .getByRole("button", { name: "Create account", exact: true })
+    .click();
+  await expect(page.getByRole("alert")).toContainText(
+    "An account with this email already exists",
+  );
+  await page.getByRole("link", { name: "Sign in", exact: true }).click();
   await page.getByLabel("Email").fill(EMAIL);
   await page.getByLabel("Password").fill("correct horse battery");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();

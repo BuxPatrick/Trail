@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { loginSchema } from "@trail/shared";
 import { AuthFrame } from "../components/Design.js";
+import { authErrorMessage } from "../auth/errors.js";
 import { neon } from "../auth/neon.js";
 
 export function LoginPage({ onDone }: { onDone: () => Promise<void> }) {
@@ -20,19 +21,25 @@ export function LoginPage({ onDone }: { onDone: () => Promise<void> }) {
       return;
     }
     setBusy(true);
+    let authenticated = false;
     try {
       const { error: authError } = await neon.signIn.email({
         email: parsed.data.email,
         password: parsed.data.password,
       });
       if (authError) {
-        setError("Email or password is incorrect.");
+        setError(authErrorMessage(authError, "signin"));
         return;
       }
+      authenticated = true;
       await onDone();
       navigate("/");
-    } catch {
-      setError("We couldn’t open your workspace. Please try signing in again.");
+    } catch (error) {
+      setError(
+        authenticated
+          ? "We couldn’t open your workspace. Please try signing in again."
+          : authErrorMessage(error, "signin"),
+      );
     } finally {
       setBusy(false);
     }

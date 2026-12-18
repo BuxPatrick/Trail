@@ -99,3 +99,66 @@ test("sign-in reports provisioning failures without losing the form", async ({
     page.getByRole("button", { name: "Sign in", exact: true }),
   ).toBeEnabled();
 });
+for (const scenario of [
+  {
+    name: "an already registered email",
+    path: "/signup",
+    endpoint: "/sign-up/email",
+    status: 422,
+    code: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",
+    message: "User already exists. Use another email.",
+    expected: "An account with this email already exists",
+  },
+  {
+    name: "a wrong password",
+    path: "/login",
+    endpoint: "/sign-in/email",
+    status: 401,
+    code: "INVALID_EMAIL_OR_PASSWORD",
+    message: "Invalid email or password",
+    expected: "Email or password is incorrect",
+  },
+  {
+    name: "rate limiting",
+    path: "/signup",
+    endpoint: "/sign-up/email",
+    status: 429,
+    code: "TOO_MANY_REQUESTS",
+    message: "Too many requests",
+    expected: "Too many attempts",
+  },
+]) {
+  test(`provider errors explain ${scenario.name} instead of claiming a connection failure`, async ({
+    page,
+  }) => {
+    await page.route("https://auth.example.com/**", (route) =>
+      route.fulfill(
+        route.request().url().endsWith(scenario.endpoint)
+          ? {
+              status: scenario.status,
+              json: { code: scenario.code, message: scenario.message },
+            }
+          : { status: 401, json: {} },
+      ),
+    );
+    await page.goto(scenario.path);
+    if (scenario.path === "/signup")
+      await page.getByLabel("Name", { exact: true }).fill("Existing User");
+    await page
+      .getByLabel("Email", { exact: true })
+      .fill("existing@example.com");
+    await page
+      .getByLabel("Password", { exact: true })
+      .fill("a sufficiently long password");
+    await page
+      .getByRole("button", {
+        name: scenario.path === "/signup" ? "Create account" : "Sign in",
+        exact: true,
+      })
+      .click();
+    await expect(page.getByRole("alert")).toContainText(scenario.expected);
+    await expect(page.getByRole("alert")).not.toContainText(
+      "Could not connect",
+    );
+  });
+}
