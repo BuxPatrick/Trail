@@ -42,7 +42,7 @@ test("full ticket lifecycle: sign up, project, create, move, edit, delete", asyn
   await page.getByLabel("Name").fill("Smoke Project");
   await page.getByRole("button", { name: "Create", exact: true }).click();
 
-  await page.getByRole("button", { name: "New ticket", exact: true }).click();
+  await page.getByRole("button", { name: /New ticket$/ }).click();
   await page.getByLabel("Title").fill("Prove the skeleton walks");
   await page.getByRole("button", { name: "Add ticket" }).click();
 
