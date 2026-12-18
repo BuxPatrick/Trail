@@ -1,4 +1,5 @@
-import { Migrator, type Kysely } from 'kysely'
+import type { Kysely } from 'kysely'
+import { Migrator } from 'kysely/migration'
 import type { Database } from './types.js'
 import * as m001 from './migrations/001_initial.js'
 import * as m002 from './migrations/002_neon_auth.js'

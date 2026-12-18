@@ -11,16 +11,19 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test",
+    "e2e:public": "playwright test --config playwright.public.config.ts",
     "dev:server": "npm run build:shared && npm run dev --workspace @trail/server",
     "dev:client": "npm run dev --workspace @trail/client",
     "migrate": "tsx server/src/migrate-cli.ts",
     "build": "npm run build:shared && npm run build --workspace @trail/client",
     "build:shared": "npm run build --workspace @trail/shared"
   },
+  "engines": { "node": ">=24" },
   "devDependencies": {
     "@playwright/test": "^1.62.1",
     "@types/node": "^22.10.5",
     "typescript": "^5.7.0",
-    "vitest": "^3.0.0"
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
   }
 }
